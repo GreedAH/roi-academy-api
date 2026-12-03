@@ -1,0 +1,45 @@
+{
+  "skills": {
+    "mongodb-connection": {
+      "commit": "967cbea1a51e6b9387304e1e88ebf57151207c70",
+      "computedHash": "448e267d2b0802eef24b2fdda250d5e2f4ab181033d2861c043cc347be41d448",
+      "installMode": "copy",
+      "skillPath": "skills/mongodb-connection/SKILL.md",
+      "source": "mongodb/agent-skills",
+      "sourceType": "github"
+    },
+    "mongodb-query-optimizer": {
+      "commit": "967cbea1a51e6b9387304e1e88ebf57151207c70",
+      "computedHash": "d5dc8d678a0721169463da65987eb76e117dcbaba4718e607d45822838c9b58b",
+      "installMode": "copy",
+      "skillPath": "skills/mongodb-query-optimizer/SKILL.md",
+      "source": "mongodb/agent-skills",
+      "sourceType": "github"
+    },
+    "mongodb-schema-design": {
+      "commit": "967cbea1a51e6b9387304e1e88ebf57151207c70",
+      "computedHash": "da7d7c64696a992fcbb34146daf319a9cc9dffa4fa9ad21457a937c68c32f55e",
+      "installMode": "copy",
+      "skillPath": "skills/mongodb-schema-design/SKILL.md",
+      "source": "mongodb/agent-skills",
+      "sourceType": "github"
+    },
+    "mongoose-mongodb": {
+      "commit": "adbdacbf26cb29a5008f06af6f1bb601d5aa56f2",
+      "computedHash": "a1dfb707e226717f6aeed5bb8362b4dde52970dbc5808540f9c81c310f939179",
+      "installMode": "copy",
+      "skillPath": "skills/mongoose-mongodb/SKILL.md",
+      "source": "pluginagentmarketplace/custom-plugin-nodejs",
+      "sourceType": "github"
+    },
+    "nodejs-backend-patterns": {
+      "commit": "e66c24f24d475dff3d34cc3042038b4003ced44e",
+      "computedHash": "e478380e9c9d245d0c4caf6574d00934aca71fc62101e571262cdd26f958f4f1",
+      "installMode": "copy",
+      "skillPath": "plugins/javascript-typescript/skills/nodejs-backend-patterns/SKILL.md",
+      "source": "wshobson/agents",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
