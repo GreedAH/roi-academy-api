@@ -1,19 +1,34 @@
 const mongoose = require('mongoose');
-const { z } = require('zod');
 const Course = require('../models/Course');
 const { COURSE_STATUSES } = Course;
 
-// strictObject rejects unknown fields
-const createSchema = z.strictObject({
-  title: z.string().trim().min(1),
-  description: z.string().trim().min(1),
-  durationMonths: z.number().int().min(1).max(12),
-  status: z.enum(COURSE_STATUSES).optional(),
-});
+const ALLOWED_FIELDS = ['title', 'description', 'durationMonths', 'status'];
 
-const updateSchema = createSchema
-  .partial()
-  .refine((data) => Object.keys(data).length > 0, { message: 'No fields to update' });
+// Returns an error message, or null if the body is valid
+const validateBody = (body, isUpdate) => {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return 'Body must be a JSON object';
+
+  const keys = Object.keys(body);
+  const unknown = keys.filter((key) => !ALLOWED_FIELDS.includes(key));
+  if (unknown.length) return `Unknown fields: ${unknown.join(', ')}`;
+  if (isUpdate && !keys.length) return 'No fields to update';
+
+  for (const field of ['title', 'description']) {
+    if (isUpdate && body[field] === undefined) continue;
+    if (typeof body[field] !== 'string' || !body[field].trim()) return `${field} is required`;
+  }
+
+  const { durationMonths, status } = body;
+  if (!isUpdate || durationMonths !== undefined) {
+    if (!Number.isInteger(durationMonths) || durationMonths < 1 || durationMonths > 12) {
+      return 'durationMonths must be a whole number from 1 to 12';
+    }
+  }
+  if (status !== undefined && !COURSE_STATUSES.includes(status)) {
+    return `status must be one of: ${COURSE_STATUSES.join(', ')}`;
+  }
+  return null;
+};
 
 const toPublic = (course) => ({
   id: course._id.toString(),
@@ -21,12 +36,6 @@ const toPublic = (course) => ({
   description: course.description,
   durationMonths: course.durationMonths,
 });
-
-const validationError = (res, error) =>
-  res.status(400).json({
-    message: 'Validation failed',
-    errors: error.issues.map((i) => ({ field: i.path.join('.'), message: i.message })),
-  });
 
 const listCourses = async (req, res, next) => {
   try {
@@ -53,10 +62,10 @@ const getCourse = async (req, res, next) => {
 
 const createCourse = async (req, res, next) => {
   try {
-    const result = createSchema.safeParse(req.body);
-    if (!result.success) return validationError(res, result.error);
+    const error = validateBody(req.body, false);
+    if (error) return res.status(400).json({ message: error });
 
-    const course = await Course.create(result.data);
+    const course = await Course.create(req.body);
     res.status(201).json(course);
   } catch (err) {
     next(err);
@@ -68,10 +77,10 @@ const updateCourse = async (req, res, next) => {
     const { id } = req.params;
     if (!mongoose.isValidObjectId(id)) return res.status(400).json({ message: 'Invalid course id' });
 
-    const result = updateSchema.safeParse(req.body);
-    if (!result.success) return validationError(res, result.error);
+    const error = validateBody(req.body, true);
+    if (error) return res.status(400).json({ message: error });
 
-    const course = await Course.findByIdAndUpdate(id, result.data, {
+    const course = await Course.findByIdAndUpdate(id, req.body, {
       returnDocument: 'after',
       runValidators: true,
     });
