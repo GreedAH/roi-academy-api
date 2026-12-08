@@ -1,0 +1,66 @@
+@base = http://localhost:5001/api
+@token = PASTE_ADMIN_TOKEN
+@id = PASTE_COURSE_ID
+
+### Create (201)
+POST {{base}}/courses
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "title": "React", "description": "React basics", "durationMonths": 3 }
+
+### Unknown field (400)
+POST {{base}}/courses
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "title": "React", "description": "x", "durationMonths": 3, "price": 10 }
+
+### No token (401)
+POST {{base}}/courses
+Content-Type: application/json
+
+{}
+
+### Non-admin (403): use a non-admin token
+POST {{base}}/courses
+Authorization: Bearer PASTE_USER_TOKEN
+Content-Type: application/json
+
+{}
+
+### Draft is hidden (404)
+GET {{base}}/courses/{{id}}
+
+### Publish (200)
+PATCH {{base}}/courses/{{id}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "status": "published" }
+
+### Public list (200)
+GET {{base}}/courses
+
+### Public one (200)
+GET {{base}}/courses/{{id}}
+
+### Bad duration (400)
+PATCH {{base}}/courses/{{id}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "durationMonths": 13 }
+
+### Invalid id (400)
+GET {{base}}/courses/123
+
+### Missing course (404)
+GET {{base}}/courses/000000000000000000000000
+
+### Archive (200)
+PATCH {{base}}/courses/{{id}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "status": "archived" }
