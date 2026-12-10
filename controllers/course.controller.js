@@ -46,6 +46,15 @@ const listCourses = async (req, res, next) => {
   }
 };
 
+const listAllCourses = async (req, res, next) => {
+  try {
+    const courses = await Course.find().sort({ createdAt: -1 });
+    res.status(200).json(courses);
+  } catch (err) {
+    next(err);
+  }
+};
+
 const getCourse = async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -92,4 +101,4 @@ const updateCourse = async (req, res, next) => {
   }
 };
 
-module.exports = { listCourses, getCourse, createCourse, updateCourse };
+module.exports = { listCourses, listAllCourses, getCourse, createCourse, updateCourse };
