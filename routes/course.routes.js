@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const {
   listCourses,
+  listAllCourses,
   getCourse,
   createCourse,
   updateCourse,
@@ -10,6 +11,11 @@ const { ROLES } = require('../models/User');
 
 // Public
 router.get('/', listCourses);
+
+// Admin: must stay above '/:id', otherwise "all" is read as an id
+router.get('/all', authenticate, authorize(ROLES.ADMIN), listAllCourses);
+
+// Public
 router.get('/:id', getCourse);
 
 // Admin
