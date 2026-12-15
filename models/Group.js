@@ -15,6 +15,7 @@ const groupSchema = new mongoose.Schema(
     capacity: { type: Number, required: true, min: 1 },
     status: { type: String, enum: GROUP_STATUSES, default: 'waiting' },
     completedAt: { type: Date, default: null },
+    deletedAt: { type: Date, default: null }, // soft delete
   },
   { timestamps: true }
 );

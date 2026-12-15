@@ -52,7 +52,7 @@ const loadGroup = async (id, res) => {
     res.status(400).json({ message: 'Invalid group id' });
     return null;
   }
-  const group = await Group.findById(id);
+  const group = await Group.findOne({ _id: id, deletedAt: null });
   if (!group) {
     res.status(404).json({ message: 'Group not found' });
     return null;
@@ -93,7 +93,7 @@ const createGroup = async (req, res, next) => {
 const listGroups = async (req, res, next) => {
   try {
     const { course, status } = req.query;
-    const filter = {};
+    const filter = { deletedAt: null };
     if (course !== undefined) {
       if (typeof course !== 'string' || !mongoose.isValidObjectId(course)) {
         return res.status(400).json({ message: 'Invalid course id' });
@@ -195,10 +195,12 @@ const deleteGroup = async (req, res, next) => {
     if (!group) return;
     if (group.status !== 'waiting') return res.status(409).json({ message: 'Only a waiting group can be deleted' });
 
-    // Students go back to the applicants list first, then the group is removed.
+    // Soft delete: the group stays in the database, marked as deleted.
+    // Students go back to the applicants list first.
     // If this stops half way, clicking Delete again finishes the job.
     await Enrollment.updateMany({ group: group._id }, { $set: { status: 'applied', group: null } });
-    await group.deleteOne();
+    group.deletedAt = new Date();
+    await group.save();
 
     res.status(200).json({ message: 'Group deleted' });
   } catch (err) {

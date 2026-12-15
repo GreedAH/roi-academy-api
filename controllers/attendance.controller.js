@@ -12,7 +12,7 @@ const getGroupAttendance = async (req, res, next) => {
   try {
     const { id } = req.params;
     if (!mongoose.isValidObjectId(id)) return res.status(400).json({ message: 'Invalid group id' });
-    const group = await Group.findById(id);
+    const group = await Group.findOne({ _id: id, deletedAt: null });
     if (!group) return res.status(404).json({ message: 'Group not found' });
 
     // Before Start there is no grid yet
@@ -64,7 +64,7 @@ const markOne = async (req, res, next) => {
 
     const enrollment = await Enrollment.findById(enrollmentId);
     if (!enrollment) return res.status(404).json({ message: 'Student not found' });
-    const group = enrollment.group && (await Group.findById(enrollment.group));
+    const group = enrollment.group && (await Group.findOne({ _id: enrollment.group, deletedAt: null }));
     if (!group) return res.status(404).json({ message: 'Student not found in the grid' });
     if (!requireInProgress(group, res)) return;
 
@@ -103,7 +103,7 @@ const markDay = async (req, res, next) => {
       return res.status(400).json({ message: 'enrollmentId appears more than once' });
     }
 
-    const group = await Group.findById(id);
+    const group = await Group.findOne({ _id: id, deletedAt: null });
     if (!group) return res.status(404).json({ message: 'Group not found' });
 
     const lectureDates = getLectureDates(group.startDate, group.endDate, group.lectureDays).map(formatDate);
