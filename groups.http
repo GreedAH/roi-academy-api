@@ -1,0 +1,74 @@
+### Groups and Attendance - all admin only.
+### Set @token to an admin token (do NOT commit a real token). Set the ids after each step.
+@base = http://localhost:5001/api
+@token = PASTE_ADMIN_TOKEN
+@courseId = PASTE_PUBLISHED_COURSE_ID
+@groupId = PASTE_GROUP_ID
+@enrollmentId = PASTE_ENROLLMENT_ID
+
+### Create group (startDate must be a lecture day)
+POST {{base}}/groups
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "JS Group 1", "course": "{{courseId}}", "lecturer": "John Doe", "startDate": "2026-03-02", "lectureDays": ["mon", "wed"], "capacity": 10 }
+
+### List groups
+GET {{base}}/groups?course={{courseId}}&status=waiting
+Authorization: Bearer {{token}}
+
+### Get group with roster
+GET {{base}}/groups/{{groupId}}
+Authorization: Bearer {{token}}
+
+### Edit group (waiting only)
+PATCH {{base}}/groups/{{groupId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "capacity": 12 }
+
+### Assign students
+POST {{base}}/groups/{{groupId}}/assign
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "enrollmentIds": ["{{enrollmentId}}"] }
+
+### Unassign student (waiting -> applied)
+POST {{base}}/enrollments/{{enrollmentId}}/unassign
+Authorization: Bearer {{token}}
+
+### Start group
+POST {{base}}/groups/{{groupId}}/start
+Authorization: Bearer {{token}}
+
+### Attendance grid
+GET {{base}}/groups/{{groupId}}/attendance
+Authorization: Bearer {{token}}
+
+### Mark one cell (true / false / null)
+PATCH {{base}}/attendance/{{enrollmentId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "date": "2026-03-02", "presence": true }
+
+### Mark a whole day
+PUT {{base}}/groups/{{groupId}}/attendance/2026-03-04
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+[ { "enrollmentId": "{{enrollmentId}}", "presence": false } ]
+
+### Drop student (in_progress -> dropped)
+POST {{base}}/enrollments/{{enrollmentId}}/drop
+Authorization: Bearer {{token}}
+
+### Complete group
+POST {{base}}/groups/{{groupId}}/complete
+Authorization: Bearer {{token}}
+
+### Delete group (waiting only)
+DELETE {{base}}/groups/{{groupId}}
+Authorization: Bearer {{token}}
