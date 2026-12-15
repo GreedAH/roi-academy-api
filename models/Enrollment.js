@@ -16,6 +16,8 @@ const enrollmentSchema = new mongoose.Schema(
 
 enrollmentSchema.index({ group: 1 });
 enrollmentSchema.index({ course: 1, status: 1 });
+// Applicants list: filter by course and status, sorted oldest first
+enrollmentSchema.index({ course: 1, status: 1, createdAt: 1 });
 // No two open applications for the same student and course.
 // After "completed" (or rejected / dropped) the student can apply again.
 enrollmentSchema.index(
