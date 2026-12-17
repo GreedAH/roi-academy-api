@@ -1,0 +1,53 @@
+### Applicants - all admin only.
+### Set @token to an admin token (do NOT commit a real token).
+@base = http://localhost:5001/api
+@token = PASTE_ADMIN_TOKEN
+@courseId = PASTE_COURSE_ID
+@enrollmentId = PASTE_APPLIED_ENROLLMENT_ID
+
+### List, oldest first (200) -> { items, page, limit, total }
+GET {{base}}/enrollments
+Authorization: Bearer {{token}}
+
+### Filter by course and status (200)
+GET {{base}}/enrollments?course={{courseId}}&status=applied
+Authorization: Bearer {{token}}
+
+### Search by name or email, with paging (200)
+GET {{base}}/enrollments?q=arta&page=1&limit=10
+Authorization: Bearer {{token}}
+
+### Search text with regex characters is matched literally (200, no error)
+GET {{base}}/enrollments?q=a.b(c
+Authorization: Bearer {{token}}
+
+### limit over 100 is capped to 100 (200, "limit": 100)
+GET {{base}}/enrollments?limit=500
+Authorization: Bearer {{token}}
+
+### Invalid course id (400)
+GET {{base}}/enrollments?course=abc
+Authorization: Bearer {{token}}
+
+### Invalid status (400)
+GET {{base}}/enrollments?status=maybe
+Authorization: Bearer {{token}}
+
+### Invalid page (400)
+GET {{base}}/enrollments?page=0
+Authorization: Bearer {{token}}
+
+### No token (401)
+GET {{base}}/enrollments
+
+### Reject an applied student (200)
+POST {{base}}/enrollments/{{enrollmentId}}/reject
+Authorization: Bearer {{token}}
+
+### Reject the same student again (409)
+POST {{base}}/enrollments/{{enrollmentId}}/reject
+Authorization: Bearer {{token}}
+
+### Invalid id (400)
+POST {{base}}/enrollments/abc/reject
+Authorization: Bearer {{token}}
