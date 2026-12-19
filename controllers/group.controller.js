@@ -3,7 +3,7 @@ const Course = require('../models/Course');
 const Group = require('../models/Group');
 const Enrollment = require('../models/Enrollment');
 const Attendance = require('../models/Attendance');
-const { parseDate, formatDate, isLectureDay, calcEndDate, getLectureDates } = require('../helpers/groupDates');
+const { parseDate, isLectureDay, calcEndDate, getLectureDates } = require('../helpers/groupDates');
 
 // Enrollments that take a seat in a group
 const SEAT_STATUSES = ['waiting', 'in_progress', 'completed'];
@@ -212,7 +212,8 @@ const startGroup = async (req, res, next) => {
     if (!enrollments.length) return res.status(409).json({ message: 'The group needs at least 1 student' });
 
     // 1. Attendance grid, one row per student. Existing rows are left as they are.
-    const dates = getLectureDates(group.startDate, group.endDate, group.lectureDays).map(formatDate);
+    // The dates are saved as Date objects (UTC midnight), not as text
+    const dates = getLectureDates(group.startDate, group.endDate, group.lectureDays);
     const existing = await Attendance.find({ enrollment: mongoose.trusted({ $in: enrollments.map((e) => e._id) }) }, 'enrollment');
     const have = new Set(existing.map((a) => a.enrollment.toString()));
     const missing = enrollments.filter((e) => !have.has(e._id.toString()));

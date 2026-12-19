@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 const Group = require('../models/Group');
 const Enrollment = require('../models/Enrollment');
 const Attendance = require('../models/Attendance');
-const { formatDate, getLectureDates } = require('../helpers/groupDates');
+const { parseDate, formatDate, getLectureDates } = require('../helpers/groupDates');
 
 // Ids, dates and bodies are checked by validators/attendance.validator.js before these run
 
@@ -29,7 +29,8 @@ const getGroupAttendance = async (req, res, next) => {
       firstName: r.enrollment?.user?.firstName,
       lastName: r.enrollment?.user?.lastName,
       enrollmentStatus: r.enrollment?.status,
-      days: r.days,
+      // Dates are saved as Date, but the API keeps sending "YYYY-MM-DD"
+      days: r.days.map((d) => ({ date: formatDate(d.date), presence: d.presence })),
     }));
 
     res.status(200).json({ dates, rows });
@@ -59,9 +60,12 @@ const markOne = async (req, res, next) => {
     if (!group) return res.status(404).json({ message: 'Student not found in the grid' });
     if (!requireInProgress(group, res)) return;
 
+    // The body has "YYYY-MM-DD" (already checked), the database has a Date
+    const date = parseDate(body.date);
+
     // Positional update: changes only the one day that matches
     const result = await Attendance.updateOne(
-      { enrollment: enrollment._id, 'days.date': body.date },
+      { enrollment: enrollment._id, 'days.date': date },
       { $set: { 'days.$.presence': body.presence } }
     );
     if (result.matchedCount === 0) return res.status(404).json({ message: 'Student or date not found in the grid' });
@@ -95,10 +99,13 @@ const markDay = async (req, res, next) => {
       return res.status(400).json({ message: 'Some students do not belong to this group' });
     }
 
+    // The URL has "YYYY-MM-DD", the database has a Date
+    const day = parseDate(date);
+
     await Attendance.bulkWrite(
       body.map((item) => ({
         updateOne: {
-          filter: { enrollment: item.enrollmentId, group: group._id, 'days.date': date },
+          filter: { enrollment: item.enrollmentId, group: group._id, 'days.date': day },
           update: { $set: { 'days.$.presence': item.presence } },
         },
       }))
