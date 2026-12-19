@@ -9,7 +9,7 @@ const attendanceSchema = new mongoose.Schema(
     days: [
       {
         _id: false,
-        date: { type: String, required: true }, // "YYYY-MM-DD"
+        date: { type: Date, required: true }, // UTC midnight. The API still sends and receives "YYYY-MM-DD"
         presence: { type: Boolean, default: null },
       },
     ],
