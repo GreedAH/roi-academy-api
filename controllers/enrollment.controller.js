@@ -1,23 +1,15 @@
 const mongoose = require('mongoose');
 const Enrollment = require('../models/Enrollment');
 const { User } = require('../models/User');
-const { ENROLLMENT_STATUSES } = Enrollment;
 
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 100;
-const MAX_SEARCH_LENGTH = 100;
 
 // An empty query value ("?course=") counts as not sent
 const isSent = (value) => value !== undefined && value !== '';
 
-// Reads a whole number of 1 or more from the query.
-// Not sent -> fallback. Anything else (text, 0, -1, 1.5, a repeated param) -> null.
-const parsePositiveInt = (value, fallback) => {
-  if (!isSent(value)) return fallback;
-  if (typeof value !== 'string' || !/^\d{1,6}$/.test(value)) return null;
-  const number = Number(value);
-  return number >= 1 ? number : null;
-};
+// page and limit were already checked by validators/enrollment.validator.js
+const toNumber = (value, fallback) => (isSent(value) ? Number(value) : fallback);
 
 // "a.b(c" -> "a\.b\(c", so the search text is matched literally and can't break the regex
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -57,32 +49,13 @@ const listEnrollments = async (req, res, next) => {
     const { course, status, q } = req.query;
     const filter = {};
 
-    if (isSent(course)) {
-      if (typeof course !== 'string' || !mongoose.isValidObjectId(course)) {
-        return res.status(400).json({ message: 'course must be a valid id' });
-      }
-      filter.course = course;
-    }
+    // The query is checked by validators/enrollment.validator.js before this runs
+    if (isSent(course)) filter.course = course;
+    if (isSent(status)) filter.status = status;
 
-    if (isSent(status)) {
-      if (!ENROLLMENT_STATUSES.includes(status)) {
-        return res.status(400).json({ message: `status must be one of: ${ENROLLMENT_STATUSES.join(', ')}` });
-      }
-      filter.status = status;
-    }
-
-    const page = parsePositiveInt(req.query.page, 1);
-    if (page === null) return res.status(400).json({ message: 'page must be a whole number, 1 or more' });
-
-    const requestedLimit = parsePositiveInt(req.query.limit, DEFAULT_LIMIT);
-    if (requestedLimit === null) return res.status(400).json({ message: 'limit must be a whole number, 1 or more' });
-    const limit = Math.min(requestedLimit, MAX_LIMIT);
-
-    if (q !== undefined && typeof q !== 'string') return res.status(400).json({ message: 'q must be text' });
+    const page = toNumber(req.query.page, 1);
+    const limit = Math.min(toNumber(req.query.limit, DEFAULT_LIMIT), MAX_LIMIT);
     const search = (q ?? '').trim();
-    if (search.length > MAX_SEARCH_LENGTH) {
-      return res.status(400).json({ message: `q can be at most ${MAX_SEARCH_LENGTH} characters` });
-    }
 
     if (search) {
       const userIds = await findMatchingUserIds(search);
@@ -114,7 +87,6 @@ const listEnrollments = async (req, res, next) => {
 const changeStatus = async (req, res, next, { from, update, conflictMessage }) => {
   try {
     const { id } = req.params;
-    if (!mongoose.isValidObjectId(id)) return res.status(400).json({ message: 'Invalid enrollment id' });
 
     const enrollment = await Enrollment.findOneAndUpdate({ _id: id, status: from }, { $set: update }, { returnDocument: 'after' });
     if (enrollment) return res.status(200).json(enrollment);
@@ -149,7 +121,6 @@ const drop = (req, res, next) =>
 const reject = async (req, res, next) => {
   try {
     const { id } = req.params;
-    if (!mongoose.isValidObjectId(id)) return res.status(400).json({ message: 'Invalid enrollment id' });
 
     const enrollment = await Enrollment.findOneAndUpdate(
       { _id: id, status: 'applied' },

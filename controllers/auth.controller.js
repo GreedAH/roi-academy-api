@@ -1,4 +1,3 @@
-const crypto = require("node:crypto");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const { User, ROLES } = require("../models/User");
@@ -8,14 +7,10 @@ const SALT_ROUNDS = 12;
 // Compared against when the email doesn't exist, so response time doesn't reveal which emails are admins.
 const DUMMY_HASH = bcrypt.hashSync("dummy", SALT_ROUNDS);
 
-const isNonEmptyString = (v) => typeof v === "string" && v.trim() !== "";
-
 // POST /api/auth/login (admins only: the query always filters role: admin). Returns the JWT; the client stores it.
 const login = async (req, res) => {
+  // The body is checked by validators/auth.validator.js before this runs
   const { email, password } = req.body;
-  if (!isNonEmptyString(email) || !isNonEmptyString(password)) {
-    throw httpError(400, "Email and password are required");
-  }
 
   const user = await User.findOne({
     email: email.toLowerCase().trim(),
@@ -46,27 +41,10 @@ const login = async (req, res) => {
   });
 };
 
-// POST /api/auth/admins (developers only: guarded by the x-admin-secret header, never called by the client)
+// POST /api/auth/admins (developers only: the x-admin-secret header is checked by middlewares/adminSecret.js,
+// never called by the client)
 const createAdmin = async (req, res) => {
-  const given = Buffer.from(String(req.get("x-admin-secret") ?? ""));
-  const expected = Buffer.from(process.env.ADMIN_CREATION_SECRET ?? "");
-  if (
-    !expected.length ||
-    given.length !== expected.length ||
-    !crypto.timingSafeEqual(given, expected)
-  ) {
-    throw httpError(403, "Forbidden");
-  }
-
   const { firstName, lastName, email, password } = req.body;
-  if (![firstName, lastName, email, password].every(isNonEmptyString)) {
-    throw httpError(
-      400,
-      "firstName, lastName, email and password are required",
-    );
-  }
-  if (password.length < 8)
-    throw httpError(400, "Password must be at least 8 characters");
 
   // role is set here, never read from the body
   const user = await User.create({
