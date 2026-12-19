@@ -2,16 +2,14 @@ const mongoose = require('mongoose');
 const Group = require('../models/Group');
 const Enrollment = require('../models/Enrollment');
 const Attendance = require('../models/Attendance');
-const { parseDate, formatDate, getLectureDates } = require('../helpers/groupDates');
+const { formatDate, getLectureDates } = require('../helpers/groupDates');
 
-const isObject = (body) => body && typeof body === 'object' && !Array.isArray(body);
-const isPresence = (value) => value === true || value === false || value === null;
+// Ids, dates and bodies are checked by validators/attendance.validator.js before these run
 
 // Grid for one group: the lecture dates and one row per student
 const getGroupAttendance = async (req, res, next) => {
   try {
     const { id } = req.params;
-    if (!mongoose.isValidObjectId(id)) return res.status(400).json({ message: 'Invalid group id' });
     const group = await Group.findOne({ _id: id, deletedAt: null });
     if (!group) return res.status(404).json({ message: 'Group not found' });
 
@@ -53,14 +51,7 @@ const requireInProgress = (group, res) => {
 const markOne = async (req, res, next) => {
   try {
     const { enrollmentId } = req.params;
-    if (!mongoose.isValidObjectId(enrollmentId)) return res.status(400).json({ message: 'Invalid enrollment id' });
-
     const body = req.body;
-    if (!isObject(body)) return res.status(400).json({ message: 'Body must be a JSON object' });
-    const unknown = Object.keys(body).filter((key) => !['date', 'presence'].includes(key));
-    if (unknown.length) return res.status(400).json({ message: `Unknown fields: ${unknown.join(', ')}` });
-    if (!parseDate(body.date)) return res.status(400).json({ message: 'date must be a valid date (YYYY-MM-DD)' });
-    if (!isPresence(body.presence)) return res.status(400).json({ message: 'presence must be true, false or null' });
 
     const enrollment = await Enrollment.findById(enrollmentId);
     if (!enrollment) return res.status(404).json({ message: 'Student not found' });
@@ -85,23 +76,7 @@ const markOne = async (req, res, next) => {
 const markDay = async (req, res, next) => {
   try {
     const { id, date } = req.params;
-    if (!mongoose.isValidObjectId(id)) return res.status(400).json({ message: 'Invalid group id' });
-    if (!parseDate(date)) return res.status(400).json({ message: 'date must be a valid date (YYYY-MM-DD)' });
-
     const body = req.body;
-    if (!Array.isArray(body) || !body.length) return res.status(400).json({ message: 'Body must be a non-empty list' });
-    for (const item of body) {
-      if (!isObject(item) || Object.keys(item).some((key) => !['enrollmentId', 'presence'].includes(key))) {
-        return res.status(400).json({ message: 'Each item must have only enrollmentId and presence' });
-      }
-      if (typeof item.enrollmentId !== 'string' || !mongoose.isValidObjectId(item.enrollmentId)) {
-        return res.status(400).json({ message: 'enrollmentId must be a valid id' });
-      }
-      if (!isPresence(item.presence)) return res.status(400).json({ message: 'presence must be true, false or null' });
-    }
-    if (new Set(body.map((i) => i.enrollmentId)).size !== body.length) {
-      return res.status(400).json({ message: 'enrollmentId appears more than once' });
-    }
 
     const group = await Group.findOne({ _id: id, deletedAt: null });
     if (!group) return res.status(404).json({ message: 'Group not found' });

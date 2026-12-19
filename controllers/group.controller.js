@@ -3,55 +3,19 @@ const Course = require('../models/Course');
 const Group = require('../models/Group');
 const Enrollment = require('../models/Enrollment');
 const Attendance = require('../models/Attendance');
-const { GROUP_STATUSES } = Group;
-const { LECTURE_DAYS, parseDate, formatDate, isLectureDay, calcEndDate, getLectureDates } = require('../helpers/groupDates');
+const { parseDate, formatDate, isLectureDay, calcEndDate, getLectureDates } = require('../helpers/groupDates');
 
 // Enrollments that take a seat in a group
 const SEAT_STATUSES = ['waiting', 'in_progress', 'completed'];
 
-const CREATE_FIELDS = ['name', 'course', 'lecturer', 'startDate', 'lectureDays', 'capacity'];
-const UPDATE_FIELDS = ['name', 'lecturer', 'startDate', 'lectureDays', 'capacity'];
-
-const isObject = (body) => body && typeof body === 'object' && !Array.isArray(body);
-const isText = (value) => typeof value === 'string' && value.trim().length > 0;
+// Ids, bodies and query strings are checked by validators/group.validator.js before these run
 
 const countSeats = (groupId) =>
   Enrollment.countDocuments({ group: groupId, status: mongoose.trusted({ $in: SEAT_STATUSES }) });
 
 const withSeats = (group, seatsUsed) => ({ ...group.toObject(), seatsUsed });
 
-// Checks the fields that can be sent. Returns an error message, or null.
-const validateFields = (body, allowed, isUpdate) => {
-  if (!isObject(body)) return 'Body must be a JSON object';
-  const keys = Object.keys(body);
-  const unknown = keys.filter((key) => !allowed.includes(key));
-  if (unknown.length) return `Unknown fields: ${unknown.join(', ')}`;
-  if (isUpdate && !keys.length) return 'No fields to update';
-
-  const has = (field) => !isUpdate || body[field] !== undefined;
-
-  for (const field of ['name', 'lecturer']) {
-    if (has(field) && !isText(body[field])) return `${field} is required`;
-  }
-  if (has('startDate') && !parseDate(body.startDate)) return 'startDate must be a valid date (YYYY-MM-DD)';
-  if (has('lectureDays')) {
-    const days = body.lectureDays;
-    const valid =
-      Array.isArray(days) && days.length === 2 && days[0] !== days[1] && days.every((d) => LECTURE_DAYS.includes(d));
-    if (!valid) return `lectureDays must be 2 different days from: ${LECTURE_DAYS.join(', ')}`;
-  }
-  if (has('capacity') && (!Number.isInteger(body.capacity) || body.capacity < 1)) {
-    return 'capacity must be a whole number, 1 or more';
-  }
-  if (!isUpdate && !mongoose.isValidObjectId(body.course)) return 'course must be a valid id';
-  return null;
-};
-
 const loadGroup = async (id, res) => {
-  if (!mongoose.isValidObjectId(id)) {
-    res.status(400).json({ message: 'Invalid group id' });
-    return null;
-  }
   const group = await Group.findOne({ _id: id, deletedAt: null });
   if (!group) {
     res.status(404).json({ message: 'Group not found' });
@@ -62,9 +26,6 @@ const loadGroup = async (id, res) => {
 
 const createGroup = async (req, res, next) => {
   try {
-    const error = validateFields(req.body, CREATE_FIELDS, false);
-    if (error) return res.status(400).json({ message: error });
-
     const { name, course: courseId, lecturer, startDate, lectureDays, capacity } = req.body;
 
     const course = await Course.findOne({ _id: courseId, status: 'published' });
@@ -94,18 +55,8 @@ const listGroups = async (req, res, next) => {
   try {
     const { course, status } = req.query;
     const filter = { deletedAt: null };
-    if (course !== undefined) {
-      if (typeof course !== 'string' || !mongoose.isValidObjectId(course)) {
-        return res.status(400).json({ message: 'Invalid course id' });
-      }
-      filter.course = course;
-    }
-    if (status !== undefined) {
-      if (!GROUP_STATUSES.includes(status)) {
-        return res.status(400).json({ message: `status must be one of: ${GROUP_STATUSES.join(', ')}` });
-      }
-      filter.status = status;
-    }
+    if (course !== undefined) filter.course = course;
+    if (status !== undefined) filter.status = status;
 
     const groups = await Group.find(filter).sort({ startDate: -1 });
 
@@ -158,14 +109,13 @@ const updateGroup = async (req, res, next) => {
     const group = await loadGroup(req.params.id, res);
     if (!group) return;
 
-    const error = validateFields(req.body, UPDATE_FIELDS, true);
-    if (error) return res.status(400).json({ message: error });
     if (group.status !== 'waiting') return res.status(409).json({ message: 'Only a waiting group can be edited' });
 
     const { name, lecturer, startDate, lectureDays, capacity } = req.body;
     const newStart = startDate !== undefined ? parseDate(startDate) : group.startDate;
     const newDays = lectureDays !== undefined ? lectureDays : group.lectureDays;
 
+    // The new start date is checked against the lecture days saved in the group, so it needs the group
     if (!isLectureDay(newStart, newDays)) return res.status(400).json({ message: 'startDate must be a lecture day' });
 
     if (capacity !== undefined) {
@@ -213,17 +163,7 @@ const assignStudents = async (req, res, next) => {
     const group = await loadGroup(req.params.id, res);
     if (!group) return;
 
-    const body = req.body;
-    if (!isObject(body)) return res.status(400).json({ message: 'Body must be a JSON object' });
-    const unknown = Object.keys(body).filter((key) => key !== 'enrollmentIds');
-    if (unknown.length) return res.status(400).json({ message: `Unknown fields: ${unknown.join(', ')}` });
-
-    const ids = body.enrollmentIds;
-    if (!Array.isArray(ids) || !ids.length) return res.status(400).json({ message: 'enrollmentIds must be a non-empty list' });
-    if (!ids.every((id) => typeof id === 'string' && mongoose.isValidObjectId(id))) {
-      return res.status(400).json({ message: 'enrollmentIds must be valid ids' });
-    }
-    if (new Set(ids).size !== ids.length) return res.status(400).json({ message: 'enrollmentIds has duplicates' });
+    const ids = req.body.enrollmentIds;
 
     if (group.status !== 'waiting') return res.status(409).json({ message: 'Students can only be added to a waiting group' });
 

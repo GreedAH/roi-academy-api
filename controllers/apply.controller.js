@@ -4,44 +4,13 @@ const Enrollment = require('../models/Enrollment');
 const { User, ROLES } = require('../models/User');
 const { OPEN_STATUSES } = Enrollment;
 
-const ALLOWED_FIELDS = ['courseId', 'firstName', 'lastName', 'email', 'phoneNumber', 'consent', 'website'];
-
-// Max lengths
-const MAX = { firstName: 50, lastName: 50, email: 254, phoneNumber: 30 };
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 // Same message for an admin email and a duplicate application,
 // so nobody can find out which emails exist
 const GENERIC_ERROR = 'We could not submit your application';
 
-// Returns an error message, or null if the body is valid
-const validateBody = (body) => {
-  if (!body || typeof body !== 'object' || Array.isArray(body)) return 'Body must be a JSON object';
-
-  const unknown = Object.keys(body).filter((key) => !ALLOWED_FIELDS.includes(key));
-  if (unknown.length) return `Unknown fields: ${unknown.join(', ')}`;
-
-  for (const field of ['courseId', 'firstName', 'lastName', 'email', 'phoneNumber']) {
-    if (typeof body[field] !== 'string' || !body[field].trim()) return `${field} is required`;
-  }
-
-  for (const [field, max] of Object.entries(MAX)) {
-    if (body[field].trim().length > max) return `${field} must be at most ${max} characters`;
-  }
-
-  if (!mongoose.isValidObjectId(body.courseId.trim())) return 'Invalid course id';
-  if (!EMAIL_REGEX.test(body.email.trim())) return 'email must be a valid email address';
-  if (body.consent !== true) return 'consent must be true';
-  if (body.website !== undefined && typeof body.website !== 'string') return 'website must be a string';
-
-  return null;
-};
-
+// The body is checked by validators/apply.validator.js before this runs
 const applyForCourse = async (req, res, next) => {
   try {
-    const error = validateBody(req.body);
-    if (error) return res.status(400).json({ message: error });
-
     // Honeypot: real people leave this hidden field empty.
     // Answer like a success, but save nothing.
     if (req.body.website) return res.status(201).json({ message: 'Application received' });

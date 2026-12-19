@@ -1,34 +1,6 @@
-const mongoose = require('mongoose');
 const Course = require('../models/Course');
-const { COURSE_STATUSES } = Course;
 
-const ALLOWED_FIELDS = ['title', 'description', 'durationMonths', 'status'];
-
-// Returns an error message, or null if the body is valid
-const validateBody = (body, isUpdate) => {
-  if (!body || typeof body !== 'object' || Array.isArray(body)) return 'Body must be a JSON object';
-
-  const keys = Object.keys(body);
-  const unknown = keys.filter((key) => !ALLOWED_FIELDS.includes(key));
-  if (unknown.length) return `Unknown fields: ${unknown.join(', ')}`;
-  if (isUpdate && !keys.length) return 'No fields to update';
-
-  for (const field of ['title', 'description']) {
-    if (isUpdate && body[field] === undefined) continue;
-    if (typeof body[field] !== 'string' || !body[field].trim()) return `${field} is required`;
-  }
-
-  const { durationMonths, status } = body;
-  if (!isUpdate || durationMonths !== undefined) {
-    if (!Number.isInteger(durationMonths) || durationMonths < 1 || durationMonths > 12) {
-      return 'durationMonths must be a whole number from 1 to 12';
-    }
-  }
-  if (status !== undefined && !COURSE_STATUSES.includes(status)) {
-    return `status must be one of: ${COURSE_STATUSES.join(', ')}`;
-  }
-  return null;
-};
+// Ids and bodies are checked by validators/course.validator.js before these run
 
 const toPublic = (course) => ({
   id: course._id.toString(),
@@ -58,7 +30,6 @@ const listAllCourses = async (req, res, next) => {
 const getCourse = async (req, res, next) => {
   try {
     const { id } = req.params;
-    if (!mongoose.isValidObjectId(id)) return res.status(400).json({ message: 'Invalid course id' });
 
     const course = await Course.findOne({ _id: id, status: 'published' });
     if (!course) return res.status(404).json({ message: 'Course not found' });
@@ -71,9 +42,6 @@ const getCourse = async (req, res, next) => {
 
 const createCourse = async (req, res, next) => {
   try {
-    const error = validateBody(req.body, false);
-    if (error) return res.status(400).json({ message: error });
-
     const course = await Course.create(req.body);
     res.status(201).json(course);
   } catch (err) {
@@ -84,10 +52,6 @@ const createCourse = async (req, res, next) => {
 const updateCourse = async (req, res, next) => {
   try {
     const { id } = req.params;
-    if (!mongoose.isValidObjectId(id)) return res.status(400).json({ message: 'Invalid course id' });
-
-    const error = validateBody(req.body, true);
-    if (error) return res.status(400).json({ message: error });
 
     const course = await Course.findByIdAndUpdate(id, req.body, {
       returnDocument: 'after',
